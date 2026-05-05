@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  db:
+    image: mysql:8.0
+    container_name: publishing_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: publishing_platform
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: publishing_user
+      MYSQL_PASSWORD: publishing_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - publishing_network
+
+  # Laravel Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: publishing_backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: local
+      APP_KEY: base64:your-app-key-here
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: publishing_platform
+      DB_USERNAME: publishing_user
+      DB_PASSWORD: publishing_pass
+      JWT_SECRET: your-jwt-secret-here
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - publishing_network
+    volumes:
+      - ./backend:/var/www
+      - /var/www/vendor
+
+  # Laravel Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: publishing_frontend
+    restart: unless-stopped
+    environment:
+      APP_ENV: local
+      APP_KEY: base64:your-frontend-app-key
+      API_BASE_URL: http://backend:8000/api
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+    networks:
+      - publishing_network
+    volumes:
+      - ./frontend:/var/www
+      - /var/www/vendor
+
+networks:
+  publishing_network:
+    driver: bridge
+
+volumes:
+  db_data:
